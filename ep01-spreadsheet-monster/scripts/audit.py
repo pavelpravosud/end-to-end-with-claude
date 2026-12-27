@@ -1,0 +1,35 @@
+# Step 1 of the task: read every sheet and list what is broken. Nothing is changed.
+import re, collections, datetime as dt
+from openpyxl import load_workbook
+wb=load_workbook('data/Northgate_IT_ALL_FINAL_v3_USE_THIS.xlsx')
+F=[]
+def add(sheet,msg,n=None): F.append(msg); print(f"[{sheet}] {msg}" + (f"  ({n})" if n is not None else ''))
+print('Sheets:', ', '.join(f"{s.title} ({s.max_row} rows)" for s in wb.worksheets))
+c=wb['CLIENTS']
+add('CLIENTS','merged title row above the real header')
+add('CLIENTS','hidden rows',sum(1 for i,d in c.row_dimensions.items() if d.hidden))
+names=[r[0] for r in c.iter_rows(min_row=3,values_only=True) if r[0]]
+key=lambda s: re.sub(r'[^a-z]','',re.sub(r'\b(s\.?l\.?u?|ltd)\b','',s.lower().translate(str.maketrans('áéíóú','aeiou'))))
+g=collections.Counter(key(n)[:14] for n in names); add('CLIENTS','probable duplicate clients (typos, caps, S.L.)',sum(v-1 for v in g.values() if v>1))
+add('CLIENTS','fee formats',len({type(f).__name__ if not isinstance(f,str) else re.sub(r'\d','9',f) for f in [r[5] for r in c.iter_rows(min_row=3,values_only=True)]}))
+v=list(wb['DEVICES'].iter_rows(min_row=2))
+fills=collections.Counter((r[0].fill.fgColor.rgb[-6:] if r[0].fill.fill_type else 'none') for r in v)
+add('DEVICES','device status stored only as cell colour: '+', '.join(f"{k}={n}" for k,n in fills.items()))
+add('DEVICES','warranty dates in different formats',len({('date' if isinstance(r[5].value,(dt.date,dt.datetime)) else re.sub(r'\d','9',str(r[5].value))) for r in v}))
+add('DEVICES','prices typed as text',sum(1 for r in v if isinstance(r[6].value,str)))
+l=list(wb['LICENCES'].iter_rows(min_row=2))
+lf=collections.Counter((r[0].fill.fgColor.rgb[-6:] if r[0].fill.fill_type else 'none') for r in l)
+add('LICENCES','renewal status stored only as cell colour: '+', '.join(f"{k}={n}" for k,n in lf.items()))
+add('LICENCES','seat counts typed as text',sum(1 for r in l if isinstance(r[2].value,str)))
+t=list(wb['TICKETS 2024-25'].iter_rows(min_row=2,values_only=True))
+tot=[r for r in t if isinstance(r[2],str) and r[2].startswith('TOTAL')]; add('TICKETS','subtotal rows mixed into the data',len(tot))
+nums=collections.Counter(r[0] for r in t if r[0]); add('TICKETS','duplicate ticket numbers',sum(n-1 for n in nums.values() if n>1))
+add('TICKETS','date formats',len({('date' if isinstance(r[1],(dt.date,dt.datetime)) else re.sub(r'\d','9',str(r[1]))) for r in t if r not in tot}))
+amb=sum(1 for r in t if isinstance(r[1],str) and re.fullmatch(r'\d\d/\d\d/\d{4}',r[1]) and int(r[1][:2])<=12 and int(r[1][3:5])<=12)
+add('TICKETS','ambiguous dates (03/04 = 3 April or 4 March?)',amb)
+add('TICKETS','one technician written several ways',len({r[3] for r in t if r not in tot}))
+add('TICKETS','time formats (1h30, 90 min, 1,5 ...)',len({re.sub(r'\d','9',str(r[5])) for r in t if r not in tot}))
+add('TICKETS','billable flag spellings',len({str(r[6]) for r in t if r not in tot}))
+add('WORKBOOK',"stale copy sheet 'Copy of DEVICES (2)' that overlaps DEVICES",wb['Copy of DEVICES (2)'].max_row)
+add('WORKBOOK',"Sheet7 holds notes, a broken formula and a hint that passwords live in a notebook")
+print(f"\nTOTAL: {len(F)} problems in {len(wb.worksheets)} sheets, {sum(s.max_row for s in wb.worksheets)} rows")

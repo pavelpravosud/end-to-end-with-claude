@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northgate IT · Service Hub</title>
+<style>
+:root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f6f7fb;--card:#fff;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--red:#dc2626;--violet:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+aside{background:#0b1220;color:#cbd5e1;padding:22px 16px;display:flex;flex-direction:column;gap:6px}
+.logo{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:16px;margin:0 6px 22px}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#60a5fa,#7c3aed);display:inline-block}
+.nav{padding:10px 12px;border-radius:9px;cursor:pointer;display:flex;justify-content:space-between;font-weight:500}
+.nav:hover{background:#172036}.nav.on{background:#1e293b;color:#fff}
+.nav b{font-size:11px;background:#334155;border-radius:20px;padding:1px 8px;color:#e2e8f0}
+.nav b.r{background:#7f1d1d;color:#fecaca}
+.asof{margin-top:auto;font-size:12px;color:#94a3b8;padding:0 8px;line-height:1.5}
+main{padding:26px 32px;overflow:auto}
+h1{font-size:24px;margin:0 0 4px}.sub{color:var(--mut);margin-bottom:22px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.k small{color:var(--mut);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.06em}
+.k div{font-size:26px;font-weight:800;margin-top:6px}.k em{font-style:normal;font-size:12px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.card h3{margin:0 0 12px;font-size:14px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid #f1f5f9}tr.click{cursor:pointer}tr.click:hover{background:#f8fafc}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:600}
+.paid{background:#dcfce7;color:#166534}.overdue{background:#fee2e2;color:#991b1b}.partly{background:#fef3c7;color:#92400e}.unknown{background:#e2e8f0;color:#334155}.check{background:#ede9fe;color:#5b21b6}
+.flag{display:inline-block;font-size:10.5px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:6px;padding:1px 6px;margin:1px 2px}
+.bar{display:flex;gap:10px;margin-bottom:12px}input,select{border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit;background:#fff}
+input{flex:1}
+.right{text-align:right}.mut{color:var(--mut)}
+.drawer{position:fixed;top:0;right:-560px;width:540px;height:100%;background:#fff;box-shadow:-20px 0 50px #0f172a22;transition:right .35s;padding:26px;overflow:auto;z-index:9}
+.drawer.on{right:0}.x{float:right;cursor:pointer;font-size:20px;color:var(--mut)}
+.staff{display:flex;align-items:center;gap:10px;margin:9px 0}.staff span{width:110px}.staff i{height:14px;border-radius:7px;background:linear-gradient(90deg,#2563eb,#7c3aed);display:block}
+.legend span{margin-right:14px;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style></head><body>
+<div class="app">
+<aside>
+ <div class="logo"><i></i>Service Hub</div>
+ <div class="nav on" data-p="dash">Dashboard</div>
+ <div class="nav" data-p="lic">Licences <b class="r" id="nLic"></b></div>
+ <div class="nav" data-p="dev">Devices <b id="nDev"></b></div>
+ <div class="nav" data-p="cli">Clients <b id="nCli"></b></div>
+ <div class="nav" data-p="tk">Tickets</div>
+ <div class="nav" data-p="chk">Data checks <b id="nChk"></b></div>
+ <div class="asof">Northgate IT Services<br>Sample data · migrated from 1 Excel file<br>Data as of 29 Dec 2025</div>
+</aside>
+<main id="main"></main>
+</div>
+<div class="drawer" id="drawer"></div>
+<script>
+const D=__DATA__;
+const C=Object.fromEntries(D.clients.map(c=>[c.id,c]));
+const eur=v=>'€'+Math.round(v).toLocaleString('en-US');
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const cls={'paid':'paid','overdue':'overdue','renewal due':'partly','unknown':'unknown','in use':'paid','in repair':'partly','lost or retired':'overdue'};
+const pill=s=>`<span class="pill ${cls[s]||'unknown'}">${s}</span>`;
+const cname=id=>C[id]?C[id].name:'<span class=mut>unmatched</span>';
+const ovL=D.licences.filter(l=>l.status=='overdue');
+const flaggedN=D.devices.filter(x=>x.flags.length).length+D.licences.filter(x=>x.flags.length).length+D.tickets.filter(x=>x.flags.length).length;
+nLic.textContent=ovL.length;nDev.textContent=D.devices.length;nCli.textContent=D.clients.length;nChk.textContent=flaggedN;
+function staffBars(){const s={};D.tickets.forEach(h=>s[h.tech]=(s[h.tech]||0)+h.hours);const m=Math.max(...Object.values(s));return Object.entries(s).map(([k,v])=>`<div class="staff"><span>${k}</span><i style="width:${v/m*60}%"></i><b>${Math.round(v)} h</b></div>`).join('')}
+const pages={
+dash(){const yr=a=>sum(a,l=>l.monthly*12);const by=s=>D.licences.filter(l=>l.status==s);
+ const ow=D.devices.filter(d=>d.out_of_warranty).length,lost=D.devices.filter(d=>d.status=='lost or retired');
+ const months={};D.tickets.forEach(x=>{const m=x.date.slice(0,7);months[m]=(months[m]||0)+1});const ks=Object.keys(months).sort(),mx=Math.max(...Object.values(months));const w=760,h=200,bw=w/ks.length;
+ const bars=ks.map((m,i)=>`<rect x="${i*bw+3}" y="${h-months[m]/mx*h}" width="${bw-6}" height="${months[m]/mx*h}" rx="3" fill="${m.startsWith('2025')?'#2563eb':'#93c5fd'}"/>`).join('');
+ const st=['paid','renewal due','overdue','unknown'],col={paid:'#16a34a','renewal due':'#d97706',overdue:'#dc2626',unknown:'#94a3b8'};let acc=0;const T=yr(D.licences);
+ const seg=st.map(s=>{const v=yr(by(s)),a=acc/T*628;acc+=v;return `<circle r="100" cx="120" cy="120" fill="none" stroke="${col[s]}" stroke-width="34" stroke-dasharray="${v/T*628} 628" stroke-dashoffset="${-a}" transform="rotate(-90 120 120)"/>`}).join('');
+ return `<h1>Good morning, Maria</h1><div class="sub">Every device, licence and ticket from the old Excel file, in one place.</div>
+ <div class="kpis">
+  <div class="k"><small>Overdue renewals</small><div style="color:var(--red)">${eur(yr(ovL))}</div><em>${ovL.length} licences · per year</em></div>
+  <div class="k"><small>Renewals due</small><div style="color:var(--amber)">${by('renewal due').length}</div><em>yellow cells in Excel</em></div>
+  <div class="k"><small>Out of warranty</small><div>${ow}</div><em>devices still in use</em></div>
+  <div class="k"><small>Lost or retired</small><div style="color:var(--red)">${lost.length}</div><em>${eur(sum(lost,d=>d.cost||0))} of hardware</em></div>
+  <div class="k"><small>No status at all</small><div>${by('unknown').length}</div><em>licences with no colour</em></div>
+ </div>
+ <div class="grid2"><div class="card"><h3>Support tickets by month</h3><svg viewBox="0 0 ${w} ${h+20}" width="100%">${bars}<text x="0" y="${h+16}" font-size="12" fill="#64748b">Jan 2024</text><text x="${w}" y="${h+16}" font-size="12" fill="#64748b" text-anchor="end">Dec 2025</text></svg></div>
+ <div class="card"><h3>Licence spend by status</h3><svg viewBox="0 0 240 240" width="190" style="display:block;margin:auto">${seg}<text x="120" y="115" text-anchor="middle" font-weight="800" font-size="20">${eur(T)}</text><text x="120" y="138" text-anchor="middle" font-size="12" fill="#64748b">per year</text></svg><div class="legend" style="margin-top:10px">${st.map(s=>`<span><i style="background:${col[s]}"></i>${s}</span>`).join('')}</div></div></div>
+ <div class="grid2"><div class="card"><h3>Biggest overdue renewals</h3><table><tr><th>Client</th><th>Product</th><th class="right">Per year</th></tr>${[...ovL].sort((a,b)=>b.monthly-a.monthly).slice(0,6).map(l=>`<tr class="click" onclick="client(${l.client_id})"><td>${cname(l.client_id)}</td><td>${l.product}</td><td class="right">${eur(l.monthly*12)}</td></tr>`).join('')}</table></div>
+ <div class="card"><h3>Hours by technician</h3>${staffBars()}</div></div>`},
+lic(){return `<h1>Licences</h1><div class="sub">${D.licences.length} subscriptions. Renewal status came from cell colours.</div><div class="bar"><input id="q" placeholder="Search client or product"><select id="s"><option value="">All statuses</option><option>paid</option><option>renewal due</option><option>overdue</option><option>unknown</option></select></div><div class="card" id="tbl"></div>`},
+dev(){return `<h1>Devices</h1><div class="sub">${D.devices.length} laptops and PCs across ${D.clients.length} client offices.</div><div class="bar"><input id="dq" placeholder="Search serial, model or client"><select id="ds"><option value="">All statuses</option><option>in use</option><option>in repair</option><option>lost or retired</option><option>unknown</option></select></div><div class="card" id="dtbl"></div>`},
+cli(){return `<h1>Clients</h1><div class="sub">${D.clients.length} clients after merging 22 duplicates.</div><div class="bar"><input id="cq" placeholder="Search clients"></div><div class="card" id="ctbl"></div>`},
+tk(){const t={};D.tickets.forEach(h=>t[h.issue]=(t[h.issue]||0)+1);return `<h1>Tickets</h1><div class="sub">13 spellings of 4 names became 4 technicians. "1h30", "90 min" and "1,5" became one number.</div>
+ <div class="grid2"><div class="card"><h3>Hours by technician</h3>${staffBars()}</div><div class="card"><h3>Most common issues</h3><table>${Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td class="right">${v} tickets</td></tr>`).join('')}</table></div></div>`},
+chk(){const g={};[...D.devices,...D.licences,...D.tickets].forEach(x=>x.flags.forEach(f=>g[f]=(g[f]||0)+1));const fl=D.tickets.filter(x=>x.flags.length);return `<h1>Data checks</h1><div class="sub">Every change Claude made by assumption is flagged here for a human to confirm.</div>
+ <div class="kpis">${Object.entries(g).map(([k,v])=>`<div class="k"><small>${k}</small><div>${v}</div></div>`).join('')}</div>
+ <div class="card"><h3>Tickets with flags</h3><table><tr><th>Ticket</th><th>Client</th><th>Date</th><th>Flags</th></tr>${fl.slice(0,50).map(x=>`<tr><td>${x.no}</td><td>${cname(x.client_id)}</td><td>${x.date}</td><td>${x.flags.map(f=>`<span class=flag>${f}</span>`).join('')}</td></tr>`).join('')}</table></div>`}
+};
+function renderLic(){const q=(document.getElementById('q').value||'').toLowerCase(),s=document.getElementById('s').value;const r=D.licences.filter(x=>(!s||x.status==s)&&(!q||x.product.toLowerCase().includes(q)||(C[x.client_id]?.name||'').toLowerCase().includes(q)));
+ document.getElementById('tbl').innerHTML=`<table><tr><th>Client</th><th>Product</th><th>Seats</th><th>Renews</th><th class="right">Per month</th><th>Status</th><th>Notes</th></tr>${r.slice(0,80).map(x=>`<tr class="click" onclick="client(${x.client_id})"><td>${cname(x.client_id)}</td><td>${x.product}</td><td>${x.seats}</td><td>${x.renews}</td><td class="right">${eur(x.monthly)}</td><td>${pill(x.status)}</td><td>${x.flags.map(f=>`<span class=flag>${f}</span>`).join('')}</td></tr>`).join('')}</table><div class="mut" style="margin-top:8px">${r.length} licences</div>`}
+function renderDev(){const q=(document.getElementById('dq').value||'').toLowerCase(),s=document.getElementById('ds').value;const r=D.devices.filter(x=>(!s||x.status==s)&&(!q||(x.serial+x.model+(C[x.client_id]?.name||'')).toLowerCase().includes(q)));
+ document.getElementById('dtbl').innerHTML=`<table><tr><th>Serial</th><th>Client</th><th>Model</th><th>Used by</th><th>Warranty</th><th>Status</th></tr>${r.slice(0,80).map(x=>`<tr class="click" onclick="client(${x.client_id})"><td>${x.serial}</td><td>${cname(x.client_id)}</td><td>${x.model}</td><td>${x.used_by}</td><td style="${x.out_of_warranty?'color:var(--red)':''}">${x.warranty||'?'}</td><td>${pill(x.status)}</td></tr>`).join('')}</table><div class="mut" style="margin-top:8px">${r.length} devices</div>`}
+function renderCli(){const q=(document.getElementById('cq').value||'').toLowerCase();const r=D.clients.filter(c=>c.name.toLowerCase().includes(q));
+ document.getElementById('ctbl').innerHTML=`<table><tr><th>Client</th><th>Plan</th><th>Contact</th><th class="right">Monthly fee</th><th>Merged</th></tr>${r.map(c=>`<tr class="click" onclick="client(${c.id})"><td><b>${c.name}</b></td><td>${c.plan}</td><td>${c.contact||''}</td><td class="right">${c.fee?eur(c.fee):'<span class=mut>?</span>'}</td><td>${c.dupes?`<span class=flag>${c.dupes+1} rows merged</span>`:''}</td></tr>`).join('')}</table>`}
+function client(id){const c=C[id];if(!c)return;const dv=D.devices.filter(x=>x.client_id==id),li=D.licences.filter(x=>x.client_id==id),tk=D.tickets.filter(x=>x.client_id==id);
+ drawer.innerHTML=`<span class="x" onclick="drawer.classList.remove('on')">✕</span><h1>${c.name}</h1><div class="sub">${c.plan} plan · ${c.contact||''}</div>
+ <div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="k"><small>Devices</small><div>${dv.length}</div></div><div class="k"><small>Licences / yr</small><div>${eur(sum(li,l=>l.monthly*12))}</div></div><div class="k"><small>Tickets</small><div>${tk.length}</div></div></div>
+ <div class="card"><h3>Licences</h3><table>${li.map(l=>`<tr><td>${l.product}</td><td>${l.renews}</td><td>${pill(l.status)}</td></tr>`).join('')||'<tr><td class=mut>none</td></tr>'}</table></div>
+ <div class="card"><h3>Devices</h3><table>${dv.slice(0,8).map(d=>`<tr><td>${d.model}</td><td>${d.used_by}</td><td>${pill(d.status)}</td></tr>`).join('')||'<tr><td class=mut>none</td></tr>'}</table></div>`;drawer.classList.add('on')}
+const drawer=document.getElementById('drawer');
+function go(p){document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.p==p));drawer.classList.remove('on');main.innerHTML=pages[p]();
+ if(p=='lic'){renderLic();q.oninput=renderLic;s.onchange=renderLic}if(p=='dev'){renderDev();dq.oninput=renderDev;ds.onchange=renderDev}if(p=='cli'){renderCli();cq.oninput=renderCli}}
+document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>go(n.dataset.p));go('dash');
+</script></body></html>
